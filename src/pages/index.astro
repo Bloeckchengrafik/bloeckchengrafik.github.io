@@ -263,6 +263,9 @@ const articleDate = featuredPost.data.pubDate.toLocaleDateString("en-GB", {
                     <time datetime={featuredPost.data.pubDate.toISOString()}>
                         {articleDate}
                     </time>
+                    {featuredPost.data.crosspost && (
+                        <> · cross-post from {featuredPost.data.crosspost.site}</>
+                    )}
                 </div>
                 <a class="writing-read" href={`/blog/${featuredPost.id}/`}>
                     Read article →

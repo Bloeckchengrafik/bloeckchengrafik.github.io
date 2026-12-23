@@ -1,0 +1,397 @@
+---
+---
+
+<figure class="gpu-timer-diagram" data-gpu-timer>
+  <div class="gpu-timer-frame">
+    <div class="gpu-timer-top">
+      <button type="button" class="gpu-timer-btn" data-toggle-btn>
+        Equip Helmet
+      </button>
+      <span class="gpu-timer-clock">
+        GameTime = <strong data-gametime>170.40s</strong>
+      </span>
+    </div>
+
+    <div class="gpu-timer-phases">
+      <div class="phase-grid">
+        <div class="phase-cell is-active" data-phase="Inactive">Inactive</div>
+        <div class="phase-cell" data-phase="Enabling">Enabling</div>
+        <div class="phase-cell" data-phase="Sustained">Sustained</div>
+        <div class="phase-cell" data-phase="Disabling">Disabling</div>
+      </div>
+      <div class="phase-bar-track">
+        <div class="phase-bar-fill" data-progress style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="texel-grid">
+      <div class="texel-card" data-texel0-card>
+        <div class="texel-swatch" data-texel0-swatch></div>
+        <div class="texel-info">
+          <div class="texel-label">
+            (0, 0) startTime
+            <span class="texel-badge" data-relatch-badge hidden>re-latched</span>
+          </div>
+          <div class="texel-meta" data-texel0-meta>empty</div>
+        </div>
+      </div>
+
+      <div class="texel-card">
+        <div class="texel-swatch" data-texel1-swatch></div>
+        <div class="texel-info">
+          <div class="texel-label">(1, 0) lastSeenTime</div>
+          <div class="texel-meta" data-texel1-meta>empty</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>
+    Equip, wait &gt; 0.35s in Sustained, then Unequip to watch Texel (1, 0) trigger a re-latch on Texel (0, 0).
+  </figcaption>
+</figure>
+
+<script>
+  const DAY_SECONDS = 1200.0;
+  const REACTIVATION_GAP = 0.35;
+  const ENABLE_DURATION = 1.2;
+  const DISABLE_DURATION = 0.65;
+
+  function encodeTime24(t: number) {
+    const frac = ((t % 1) + 1) % 1;
+    const v = Math.floor(frac * 16777216.0);
+    const r = Math.floor(v / 65536.0) & 255;
+    const rem = v - r * 65536.0;
+    const g = Math.floor(rem / 256.0) & 255;
+    const b = Math.floor(rem - g * 256.0) & 255;
+    return { r, g, b, a: 255 };
+  }
+
+  function decodeTime24(px: { r: number; g: number; b: number }) {
+    const v = px.r * 65536.0 + px.g * 256.0 + px.b;
+    return v / 16777216.0;
+  }
+
+  function elapsedFraction(now: number, then: number) {
+    let diff = now - then;
+    if (diff < -0.5) diff += 1.0;
+    return Math.max(diff, 0.0);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-gpu-timer]').forEach((root) => {
+    const btn = root.querySelector<HTMLButtonElement>('[data-toggle-btn]');
+    const gameTimeEl = root.querySelector<HTMLElement>('[data-gametime]');
+    const phaseCells = Array.from(root.querySelectorAll<HTMLElement>('[data-phase]'));
+    const progressEl = root.querySelector<HTMLElement>('[data-progress]');
+    const texel0Card = root.querySelector<HTMLElement>('[data-texel0-card]');
+    const texel0Swatch = root.querySelector<HTMLElement>('[data-texel0-swatch]');
+    const texel0Meta = root.querySelector<HTMLElement>('[data-texel0-meta]');
+    const relatchBadge = root.querySelector<HTMLElement>('[data-relatch-badge]');
+    const texel1Swatch = root.querySelector<HTMLElement>('[data-texel1-swatch]');
+    const texel1Meta = root.querySelector<HTMLElement>('[data-texel1-meta]');
+
+    if (!btn || !gameTimeEl || !progressEl || !texel0Card || !texel0Swatch || !texel0Meta || !relatchBadge || !texel1Swatch || !texel1Meta) {
+      return;
+    }
+
+    const state = {
+      gameTime: 0.142,
+      phase: 'Inactive' as 'Inactive' | 'Enabling' | 'Sustained' | 'Disabling',
+      equipped: false,
+      texel0: { r: 0, g: 0, b: 0, a: 0 },
+      texel1: { r: 0, g: 0, b: 0, a: 0 },
+      phaseElapsed: 0,
+      lastGap: 0,
+      latchFlashUntil: 0,
+    };
+
+    btn.addEventListener('click', () => {
+      state.equipped = !state.equipped;
+      if (state.phase === 'Inactive' && state.equipped) {
+        state.phase = 'Enabling';
+        state.phaseElapsed = 0;
+      } else if (state.phase === 'Sustained' && !state.equipped) {
+        state.phase = 'Disabling';
+        state.phaseElapsed = 0;
+      }
+      btn.textContent = state.equipped ? 'Unequip Helmet' : 'Equip Helmet';
+      btn.classList.toggle('is-equipped', state.equipped);
+    });
+
+    let lastFrame: number | null = null;
+
+    const tick = (nowMs: number) => {
+      if (lastFrame === null) lastFrame = nowMs;
+      const dt = Math.min((nowMs - lastFrame) / 1000, 0.1);
+      lastFrame = nowMs;
+
+      state.gameTime = (state.gameTime + dt / DAY_SECONDS) % 1.0;
+
+      if (state.phase === 'Inactive' && state.equipped) {
+        state.phase = 'Enabling';
+        state.phaseElapsed = 0;
+      } else if (state.phase === 'Sustained' && !state.equipped) {
+        state.phase = 'Disabling';
+        state.phaseElapsed = 0;
+      } else if (state.phase === 'Enabling') {
+        state.phaseElapsed += dt;
+        if (state.phaseElapsed >= ENABLE_DURATION) {
+          state.phase = state.equipped ? 'Sustained' : 'Disabling';
+          state.phaseElapsed = 0;
+        }
+      } else if (state.phase === 'Disabling') {
+        state.phaseElapsed += dt;
+        if (state.phaseElapsed >= DISABLE_DURATION) {
+          state.phase = state.equipped ? 'Enabling' : 'Inactive';
+          state.phaseElapsed = 0;
+        }
+      }
+
+      const hasCache = state.texel1.a >= 128;
+      const liveGap = hasCache
+        ? elapsedFraction(state.gameTime, decodeTime24(state.texel1)) * DAY_SECONDS
+        : 0;
+      state.lastGap = liveGap;
+
+      const timedActive = state.phase === 'Enabling' || state.phase === 'Disabling';
+      if (timedActive) {
+        const uninitialized = state.texel0.a < 128 || state.texel1.a < 128;
+        const reactivated = !uninitialized && liveGap > REACTIVATION_GAP;
+        const nowEncoded = encodeTime24(state.gameTime);
+
+        if (uninitialized || reactivated) {
+          state.texel0 = nowEncoded;
+          state.latchFlashUntil = nowMs + 900;
+        }
+        state.texel1 = nowEncoded;
+      }
+
+      // Render DOM
+      gameTimeEl.textContent = `${(state.gameTime * DAY_SECONDS).toFixed(2)}s`;
+
+      for (const cell of phaseCells) {
+        const p = cell.dataset.phase;
+        const active = p === state.phase;
+        cell.classList.toggle('is-active', active);
+        cell.classList.toggle('is-disabling', active && p === 'Disabling');
+      }
+
+      const duration = state.phase === 'Enabling' ? ENABLE_DURATION : DISABLE_DURATION;
+      const progress = timedActive
+        ? Math.min(state.phaseElapsed / duration, 1)
+        : state.phase === 'Sustained'
+          ? 1
+          : 0;
+      progressEl.style.width = `${Math.round(progress * 100)}%`;
+      progressEl.classList.toggle('is-disabling', state.phase === 'Disabling');
+
+      const justLatched = nowMs < state.latchFlashUntil;
+      texel0Card.classList.toggle('is-latched', justLatched);
+      relatchBadge.hidden = !justLatched;
+
+      texel0Swatch.style.backgroundColor =
+        state.texel0.a > 0
+          ? `rgb(${state.texel0.r}, ${state.texel0.g}, ${state.texel0.b})`
+          : '#e9eee4';
+      texel0Meta.textContent =
+        state.texel0.a >= 128
+          ? `${(decodeTime24(state.texel0) * DAY_SECONDS).toFixed(2)}s · rgb(${state.texel0.r},${state.texel0.g},${state.texel0.b})`
+          : 'empty';
+
+      texel1Swatch.style.backgroundColor =
+        state.texel1.a > 0
+          ? `rgb(${state.texel1.r}, ${state.texel1.g}, ${state.texel1.b})`
+          : '#e9eee4';
+      const overGap = state.texel1.a >= 128 && state.lastGap > REACTIVATION_GAP;
+      texel1Meta.classList.toggle('is-over-gap', overGap);
+      texel1Meta.textContent =
+        state.texel1.a >= 128
+          ? `gap ${state.lastGap.toFixed(2)}s${overGap ? ' (> 0.35s)' : ''}`
+          : 'empty';
+
+      requestAnimationFrame(tick);
+    };
+
+    requestAnimationFrame(tick);
+  });
+</script>
+
+<style>
+  .gpu-timer-diagram {
+    margin: 2rem 0;
+  }
+
+  .gpu-timer-frame {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+
+  .gpu-timer-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .gpu-timer-btn {
+    padding: 0.4rem 0.85rem;
+    font: 0.8rem/1.4 var(--mono);
+    border: 1px solid var(--accent);
+    background: rgba(35, 109, 94, 0.08);
+    color: var(--accent);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .gpu-timer-btn:hover {
+    background: rgba(35, 109, 94, 0.16);
+  }
+
+  .gpu-timer-btn.is-equipped {
+    border-color: var(--warm);
+    background: rgba(146, 80, 56, 0.08);
+    color: var(--warm);
+  }
+
+  .gpu-timer-btn.is-equipped:hover {
+    background: rgba(146, 80, 56, 0.16);
+  }
+
+  .gpu-timer-clock {
+    font: 0.8rem/1.4 var(--mono);
+    color: var(--muted);
+  }
+
+  .gpu-timer-clock strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .gpu-timer-phases {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .phase-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .phase-cell {
+    border: 1px solid var(--line);
+    padding: 0.45rem 0.5rem;
+    text-align: center;
+    font: 0.75rem/1.4 var(--mono);
+    color: var(--muted);
+    background: var(--bg);
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .phase-cell.is-active {
+    border-color: var(--accent);
+    background: rgba(35, 109, 94, 0.1);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .phase-cell.is-disabling {
+    border-color: var(--warm);
+    background: rgba(146, 80, 56, 0.1);
+    color: var(--warm);
+  }
+
+  .phase-bar-track {
+    height: 4px;
+    width: 100%;
+    background: var(--wash);
+    overflow: hidden;
+  }
+
+  .phase-bar-fill {
+    height: 100%;
+    background: var(--accent);
+  }
+
+  .phase-bar-fill.is-disabling {
+    background: var(--warm);
+  }
+
+  .texel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    font: 0.8rem/1.4 var(--mono);
+  }
+
+  .texel-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid var(--line);
+    padding: 0.7rem;
+    background: var(--bg);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .texel-card.is-latched {
+    border-color: var(--warm);
+    background: rgba(146, 80, 56, 0.08);
+  }
+
+  .texel-swatch {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border: 1px solid var(--line);
+    background: var(--wash);
+  }
+
+  .texel-info {
+    min-width: 0;
+  }
+
+  .texel-label {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .texel-badge {
+    margin-left: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--warm);
+    font-weight: 400;
+  }
+
+  .texel-meta {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 0.15rem;
+  }
+
+  .texel-meta.is-over-gap {
+    color: var(--warm);
+  }
+
+  .gpu-timer-diagram figcaption {
+    margin-top: 0.65rem;
+    text-align: center;
+    font: 0.8rem/1.5 var(--mono);
+    color: var(--muted);
+  }
+
+  @media (max-width: 600px) {
+    .phase-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .texel-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

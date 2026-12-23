@@ -1,0 +1,380 @@
+---
+import GpuTimerDiagram from './GpuTimerDiagram.astro';
+
+interface Props {
+  name: 'bossbar-anchors' | 'advance-drift-keybind' | 'shadow-bitfield' | 'rect-atlas-expansion' | 'gpu-timer';
+}
+
+const { name } = Astro.props;
+---
+
+{name === 'bossbar-anchors' && (
+  <figure class="confessions-diagram">
+    <div class="diagram-frame">
+      <svg
+        viewBox="0 0 760 210"
+        class="diagram-svg"
+        role="img"
+        aria-label="Zero-advance cursor movement and 6 NDC screen anchors"
+      >
+        <defs>
+          <marker id="a-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#236d5e" />
+          </marker>
+          <marker id="a-warm" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#925038" />
+          </marker>
+          <marker id="a-muted" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#5d6961" />
+          </marker>
+        </defs>
+
+        <!-- Left: Zero-advance cursor -->
+        <g transform="translate(24, 16)">
+          <line x1="48" y1="14" x2="48" y2="162" stroke="#8a948c" stroke-dasharray="3 3" />
+          <text x="48" y="8" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            0 (mid)
+          </text>
+
+          <!-- +x -->
+          <line x1="50" y1="46" x2="156" y2="46" stroke="#236d5e" stroke-width="1.5" marker-end="url(#a-accent)" />
+          <text x="103" y="38" text-anchor="middle" fill="#236d5e" font-family='Consolas, "Liberation Mono", monospace' font-size="11">
+            +x
+          </text>
+
+          <!-- glyph -->
+          <rect x="162" y="72" width="110" height="28" rx="2" fill="rgba(35,109,94,0.1)" stroke="#236d5e" stroke-width="1.2" />
+          <text x="217" y="90" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11">
+            glyph (w)
+          </text>
+
+          <!-- -(x + w) -->
+          <line x1="272" y1="132" x2="54" y2="132" stroke="#925038" stroke-width="1.5" marker-end="url(#a-warm)" />
+          <text x="163" y="150" text-anchor="middle" fill="#925038" font-family='Consolas, "Liberation Mono", monospace' font-size="11">
+            -(x + w)
+          </text>
+        </g>
+
+        <!-- Subtle divider -->
+        <line x1="364" y1="20" x2="364" y2="190" stroke="#c9cec3" />
+
+        <!-- Right: 6 NDC anchors -->
+        <g transform="translate(410, 22)">
+          <rect x="0" y="0" width="316" height="166" rx="2" fill="#f6f3eb" stroke="#9da69a" />
+
+          <!-- Origin dot -->
+          <circle cx="158" cy="14" r="4" fill="#b44322" />
+
+          <!-- Paths -->
+          <line x1="150" y1="14" x2="40" y2="14" stroke="#5d6961" stroke-width="1.2" marker-end="url(#a-muted)" />
+          <line x1="166" y1="14" x2="276" y2="14" stroke="#5d6961" stroke-width="1.2" marker-end="url(#a-muted)" />
+          <line x1="154" y1="20" x2="36" y2="146" stroke="#236d5e" stroke-width="1.2" stroke-opacity="0.75" marker-end="url(#a-accent)" />
+          <line x1="158" y1="21" x2="158" y2="144" stroke="#236d5e" stroke-width="1.2" stroke-opacity="0.75" marker-end="url(#a-accent)" />
+          <line x1="162" y1="20" x2="280" y2="146" stroke="#236d5e" stroke-width="1.2" stroke-opacity="0.75" marker-end="url(#a-accent)" />
+
+          <!-- Labels -->
+          <g font-family='Consolas, "Liberation Mono", monospace' font-size="11" fill="#283530">
+            <text x="12" y="18">tl_</text>
+            <text x="158" y="36" text-anchor="middle" fill="#b44322" font-weight="600">tc_</text>
+            <text x="304" y="18" text-anchor="end">tr_</text>
+            <text x="12" y="158">bl_</text>
+            <text x="158" y="158" text-anchor="middle">bc_</text>
+            <text x="304" y="158" text-anchor="end">br_</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <figcaption>
+      Left: Every element returns the cursor to 0. Right: Shifted font ascent bands map the single origin to 6 screen anchors.
+    </figcaption>
+  </figure>
+)}
+
+{name === 'advance-drift-keybind' && (
+  <figure class="confessions-diagram">
+    <div class="diagram-frame">
+      <svg
+        viewBox="0 0 760 210"
+        class="diagram-svg"
+        role="img"
+        aria-label="Advance width drift versus symmetric secondary boss bar centering"
+      >
+        <defs>
+          <marker id="b-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#236d5e" />
+          </marker>
+          <marker id="b-alert" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#b44322" />
+          </marker>
+          <marker id="b-warm" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#925038" />
+          </marker>
+        </defs>
+
+        <!-- Left: Drift -->
+        <g transform="translate(24, 18)">
+          <line x1="40" y1="16" x2="40" y2="162" stroke="#8a948c" stroke-dasharray="3 3" />
+          <text x="40" y="10" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            0
+          </text>
+
+          <!-- +x -->
+          <line x1="42" y1="42" x2="128" y2="42" stroke="#236d5e" stroke-width="1.5" marker-end="url(#b-accent)" />
+          <text x="85" y="34" text-anchor="middle" fill="#236d5e" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            +x
+          </text>
+
+          <!-- Server 42px + actual +3px -->
+          <rect x="134" y="64" width="126" height="28" rx="2" fill="#e9eee4" stroke="#8a948c" />
+          <text x="197" y="82" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            expected: 42px
+          </text>
+          <rect x="260" y="64" width="36" height="28" rx="2" fill="rgba(180,67,34,0.16)" stroke="#b44322" />
+          <text x="278" y="82" text-anchor="middle" fill="#9a3412" font-family='Consolas, "Liberation Mono", monospace' font-size="10" font-weight="600">
+            +3
+          </text>
+
+          <!-- Return undershoots -->
+          <line x1="296" y1="124" x2="80" y2="124" stroke="#b44322" stroke-width="1.5" marker-end="url(#b-alert)" />
+          <text x="188" y="142" text-anchor="middle" fill="#b44322" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            -(x + 42)
+          </text>
+
+          <!-- Drift gap -->
+          <line x1="76" y1="112" x2="76" y2="162" stroke="#b44322" stroke-dasharray="3 3" />
+          <text x="58" y="160" text-anchor="middle" fill="#b44322" font-family='Consolas, "Liberation Mono", monospace' font-size="10" font-weight="600">
+            +3px
+          </text>
+        </g>
+
+        <line x1="364" y1="20" x2="364" y2="190" stroke="#c9cec3" />
+
+        <!-- Right: Secondary BossBar symmetric centering -->
+        <g transform="translate(392, 18)">
+          <line x1="176" y1="16" x2="176" y2="166" stroke="#236d5e" stroke-opacity="0.5" stroke-dasharray="3 3" />
+          <text x="176" y="10" text-anchor="middle" fill="#236d5e" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            offsetX
+          </text>
+
+          <!-- Short key -->
+          <line x1="56" y1="62" x2="152" y2="62" stroke="#236d5e" stroke-width="1.3" marker-end="url(#b-accent)" />
+          <text x="104" y="54" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">+x</text>
+          <rect x="158" y="48" width="36" height="28" rx="2" fill="rgba(35,109,94,0.12)" stroke="#236d5e" />
+          <text x="176" y="66" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600">
+            F
+          </text>
+          <line x1="196" y1="62" x2="292" y2="62" stroke="#925038" stroke-width="1.3" marker-end="url(#b-warm)" />
+          <text x="244" y="54" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">-x</text>
+
+          <!-- Wide key -->
+          <line x1="12" y1="124" x2="108" y2="124" stroke="#236d5e" stroke-width="1.3" marker-end="url(#b-accent)" />
+          <text x="60" y="116" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">+x</text>
+          <rect x="114" y="110" width="124" height="28" rx="2" fill="rgba(35,109,94,0.12)" stroke="#236d5e" />
+          <text x="176" y="128" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="10.5" font-weight="600">
+            Right Control
+          </text>
+          <line x1="240" y1="124" x2="336" y2="124" stroke="#925038" stroke-width="1.3" marker-end="url(#b-warm)" />
+          <text x="288" y="116" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">-x</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>
+      Left: A 3 px advance mismatch leaves the cursor off zero, shifting the whole HUD. Right: Symmetric (+x, -x) spaces on a second boss bar center any keybind width at offsetX.
+    </figcaption>
+  </figure>
+)}
+
+{name === 'shadow-bitfield' && (
+  <figure class="confessions-diagram">
+    <div class="diagram-frame">
+      <svg
+        viewBox="0 0 760 128"
+        class="diagram-svg"
+        role="img"
+        aria-label="32-bit ShadowColor ARGB bit layout"
+      >
+        <!-- Bit indices -->
+        <g font-family='Consolas, "Liberation Mono", monospace' font-size="9.5" fill="#5d6961">
+          <text x="16" y="16">31</text>
+          <text x="192" y="16" text-anchor="end">24</text>
+          <text x="202" y="16">23</text>
+          <text x="311" y="16" text-anchor="end">19</text>
+          <text x="321" y="16">18</text>
+          <text x="453" y="16" text-anchor="end">13</text>
+          <text x="463" y="16">12</text>
+          <text x="568" y="16" text-anchor="end">8</text>
+          <text x="578" y="16">7</text>
+          <text x="744" y="16" text-anchor="end">0</text>
+        </g>
+
+        <!-- 5 contiguous bit cells -->
+        <g transform="translate(0, 24)">
+          <rect x="16" y="0" width="180" height="54" rx="2" fill="rgba(35,109,94,0.10)" stroke="#236d5e" stroke-width="1.2" />
+          <text x="106" y="23" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600">
+            opacity · radius
+          </text>
+          <text x="106" y="40" text-anchor="middle" fill="#236d5e" font-family='Consolas, "Liberation Mono", monospace' font-size="9.5">
+            Alpha (8b · 1..240)
+          </text>
+
+          <rect x="200" y="0" width="115" height="54" rx="2" fill="rgba(185,28,28,0.08)" stroke="#b91c1c" stroke-width="1.2" />
+          <text x="257" y="23" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600">
+            R
+          </text>
+          <text x="257" y="40" text-anchor="middle" fill="#991b1b" font-family='Consolas, "Liberation Mono", monospace' font-size="9.5">
+            5b
+          </text>
+
+          <rect x="319" y="0" width="138" height="54" rx="2" fill="rgba(21,128,61,0.08)" stroke="#15803d" stroke-width="1.2" />
+          <text x="388" y="23" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600">
+            G
+          </text>
+          <text x="388" y="40" text-anchor="middle" fill="#166534" font-family='Consolas, "Liberation Mono", monospace' font-size="9.5">
+            6b
+          </text>
+
+          <rect x="461" y="0" width="111" height="54" rx="2" fill="rgba(3,105,161,0.08)" stroke="#0369a1" stroke-width="1.2" />
+          <text x="516" y="23" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600">
+            B
+          </text>
+          <text x="516" y="40" text-anchor="middle" fill="#075985" font-family='Consolas, "Liberation Mono", monospace' font-size="9.5">
+            5b
+          </text>
+
+          <rect x="576" y="0" width="168" height="54" rx="2" fill="rgba(146,80,56,0.10)" stroke="#925038" stroke-width="1.2" />
+          <text x="660" y="23" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600">
+            Y offset
+          </text>
+          <text x="660" y="40" text-anchor="middle" fill="#925038" font-family='Consolas, "Liberation Mono", monospace' font-size="9.5">
+            Blue (8b · -128..127)
+          </text>
+        </g>
+
+        <!-- Single clean bracket under RGB565 -->
+        <path d="M 204 86 L 204 94 L 568 94 L 568 86" fill="none" stroke="#8a948c" />
+        <text x="386" y="112" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+          RGB565 (16 bits across R &amp; G)
+        </text>
+      </svg>
+    </div>
+    <figcaption>
+      32-bit ShadowColor layout: 8-bit opacity + corner radius, 16-bit RGB565 color, and 8-bit signed Y offset.
+    </figcaption>
+  </figure>
+)}
+
+{name === 'rect-atlas-expansion' && (
+  <figure class="confessions-diagram">
+    <div class="diagram-frame">
+      <svg
+        viewBox="0 0 760 220"
+        class="diagram-svg"
+        role="img"
+        aria-label="255x255 rectangle data atlas expanding a 1x1 shadow quad into a rounded rectangle"
+      >
+        <defs>
+          <linearGradient id="atlas-rx" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="rgb(0, 0, 165)" />
+            <stop offset="100%" stop-color="rgb(255, 0, 165)" />
+          </linearGradient>
+          <linearGradient id="atlas-gy" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgb(0, 0, 0)" />
+            <stop offset="100%" stop-color="rgb(0, 255, 0)" />
+          </linearGradient>
+          <marker id="d-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#236d5e" />
+          </marker>
+          <marker id="d-muted" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1 L8 4 L0 7 z" fill="#5d6961" />
+          </marker>
+        </defs>
+
+        <!-- Left: Atlas -->
+        <g transform="translate(44, 34)">
+          <rect x="0" y="0" width="144" height="144" fill="url(#atlas-rx)" />
+          <rect x="0" y="0" width="144" height="144" fill="url(#atlas-gy)" style="mix-blend-mode: screen;" />
+          <rect x="0" y="0" width="144" height="144" fill="none" stroke="#283530" stroke-opacity="0.35" />
+
+          <!-- Sampled texel -->
+          <rect x="64" y="24" width="9" height="9" fill="none" stroke="#ffffff" stroke-width="1.5" />
+
+          <!-- Minimal axes -->
+          <text x="72" y="-10" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            R = width →
+          </text>
+          <text x="-12" y="72" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10" transform="rotate(-90 -12 72)">
+            G = height →
+          </text>
+          <text x="72" y="164" text-anchor="middle" fill="#5d6961" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            255×255 · B = 0xA5
+          </text>
+        </g>
+
+        <!-- Connector arrow -->
+        <line x1="210" y1="106" x2="338" y2="106" stroke="#5d6961" stroke-width="1.4" marker-end="url(#d-muted)" />
+        <text x="274" y="96" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+          (w, h, 0xA5, 255)
+        </text>
+
+        <!-- Right: 1x1 quad expanding to w x h rounded box -->
+        <g transform="translate(384, 42)">
+          <!-- Target SDF rounded rect -->
+          <rect x="0" y="0" width="300" height="128" rx="18" ry="18" fill="rgba(35,109,94,0.1)" stroke="#236d5e" stroke-width="1.5" />
+
+          <!-- Original 1x1 quad -->
+          <rect x="0" y="0" width="14" height="14" fill="rgba(146,80,56,0.35)" stroke="#925038" stroke-width="1.4" />
+          <text x="6" y="-8" text-anchor="middle" fill="#925038" font-family='Consolas, "Liberation Mono", monospace' font-size="9.5" font-weight="600">
+            1×1
+          </text>
+
+          <!-- Expansion arrows -->
+          <line x1="18" y1="7" x2="290" y2="7" stroke="#236d5e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#d-accent)" />
+          <text x="154" y="-8" text-anchor="middle" fill="#236d5e" font-family='Consolas, "Liberation Mono", monospace' font-size="10">
+            + (w - 1)
+          </text>
+
+          <line x1="7" y1="18" x2="7" y2="118" stroke="#236d5e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#d-accent)" />
+          <text x="-12" y="68" text-anchor="middle" fill="#236d5e" font-family='Consolas, "Liberation Mono", monospace' font-size="10" transform="rotate(-90 -12 68)">
+            + (h - 1)
+          </text>
+
+          <text x="150" y="68" text-anchor="middle" fill="#283530" font-family='Consolas, "Liberation Mono", monospace' font-size="11">
+            sdRoundedBox(p, size/2, r)
+          </text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>
+      Left: Each 1×1 texel in asorda:rect stores (w, h, 0xA5, 255). Right: text.vsh stretches the 1×1 shadow quad to (w, h) and text.fsh shades it with sdRoundedBox.
+    </figcaption>
+  </figure>
+)}
+
+{name === 'gpu-timer' && <GpuTimerDiagram />}
+
+<style>
+  .confessions-diagram {
+    margin: 2rem 0;
+  }
+
+  .diagram-frame {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 1.25rem 1.5rem;
+    overflow-x: auto;
+  }
+
+  .diagram-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 540px;
+  }
+
+  .confessions-diagram figcaption {
+    margin-top: 0.65rem;
+    text-align: center;
+    font: 0.8rem/1.5 var(--mono);
+    color: var(--muted);
+  }
+</style>

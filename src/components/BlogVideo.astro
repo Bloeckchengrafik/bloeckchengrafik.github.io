@@ -1,0 +1,51 @@
+---
+interface Props {
+    src: string;
+    caption?: string;
+    poster?: string;
+}
+
+const { src, caption, poster } = Astro.props;
+---
+
+<figure class="blog-video">
+    <div class="blog-video-frame">
+        <video
+            src={src}
+            poster={poster}
+            controls
+            autoplay
+            loop
+            muted
+            playsinline
+        ></video>
+    </div>
+    {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+    .blog-video {
+        margin: 2rem 0;
+        transform: rotate(3deg);
+    }
+
+    .blog-video-frame {
+        padding: 8px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+    }
+
+    .blog-video video {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #141917;
+    }
+
+    .blog-video figcaption {
+        margin-top: 0.65rem;
+        text-align: center;
+        font: 0.8rem/1.5 var(--mono);
+        color: var(--muted);
+    }
+</style>

@@ -15,3 +15,5 @@ painful.
 
 After patching, it still didn't work. The CPU ran ok, I currently think it was just the JTAG adapter failing with that combo.
 Anyways. Too much of my weekend spent on tooling; tackling this one later.
+
+Mabye along the line with the Kria board i'll be using soon-ish.

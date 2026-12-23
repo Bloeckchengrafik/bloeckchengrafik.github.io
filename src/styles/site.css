@@ -17,6 +17,8 @@
 .article-header h1 { max-width: none; font: 400 clamp(2.5rem, 5vw, 4rem)/1.1 Georgia, serif; letter-spacing: -.025em; }
 .article-header > p { max-width: 43rem; margin-top: 1rem; font-size: 1.17rem; }
 .article-header .meta { margin-top: 1.2rem; }
+.article-header .crosspost-note { margin-top: 1rem; padding: .2rem .4rem; border-left: 3px solid var(--accent); font-size: .92rem; color: var(--muted); }
+.article-header .crosspost-note a { color: var(--accent); }
 .article-hero { max-width: 52rem; margin: 0 auto 2.5rem; padding: 8px; background: var(--surface); border: 1px solid var(--line); }
 .article-hero img { display: block; width: 100%; height: auto; }
 .article-body { max-width: 52rem; margin: auto; font-size: 1.06rem; line-height: 1.7; overflow-wrap: anywhere; }
@@ -29,9 +31,11 @@
 .article-body blockquote { margin-left: 0; padding: .2rem 1.2rem; border-left: 2px solid var(--accent); color: var(--muted); }
 .article-body ul, .article-body ol { padding-left: 1.5rem; }
 .article-body li + li { margin-top: .35rem; }
-.article-body pre { max-width: 100%; padding: 1rem; overflow-x: auto; background: var(--wash); font-size: .88rem; }
+.article-body pre { max-width: 100%; padding: 1rem; overflow-x: auto; background: var(--wash); font-size: .88rem; border-radius: .3em }
 .article-body code { font-family: var(--mono); }
-.article-body :not(pre) > code { padding: .1em .25em; background: var(--wash); }
+.article-body :not(pre) > code { padding: .1em .25em; background: var(--wash) }
+.article-body kbd { display: inline-block; padding: .05em .4em; font: .8em/1.4 var(--mono); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; vertical-align: baseline; }
+.article-body small { font: inherit; font-size: .78em; color: var(--muted); }
 .article-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: .9rem; }
 .article-body th, .article-body td { padding: .35rem .6rem; border: 1px solid var(--line); }
 .article-body hr { margin: 2.5rem 0; border: 0; border-top: 1px solid var(--line); }

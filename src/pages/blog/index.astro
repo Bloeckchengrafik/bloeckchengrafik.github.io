@@ -19,7 +19,10 @@ const posts = (await getCollection('blog'))
           <h2><a href={`/blog/${post.id}/`}>{post.data.title}</a></h2>
           <div>
             <p>{post.data.description}</p>
-            <p class="writing-meta"><time datetime={post.data.pubDate.toISOString()}>{post.data.pubDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time></p>
+            <p class="writing-meta">
+              <time datetime={post.data.pubDate.toISOString()}>{post.data.pubDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+              {post.data.crosspost && <> · cross-post from {post.data.crosspost.site}</>}
+            </p>
           </div>
         </article>
       ))}

@@ -9,10 +9,18 @@ interface Props {
     description: string;
     image?: string;
     mainClass?: string;
+    canonicalUrl?: string;
 }
 
-const { title, description, image = "/me-card.png", mainClass } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const {
+    title,
+    description,
+    image = "/me-card.png",
+    mainClass,
+    canonicalUrl,
+} = Astro.props;
+const pageUrl = new URL(Astro.url.pathname, Astro.site);
+const canonical = canonicalUrl ? new URL(canonicalUrl) : pageUrl;
 const socialImage = new URL(image, Astro.site);
 const home = Astro.url.pathname === "/";
 const sectionLink = (id: string) => (home ? `#${id}` : `/#${id}`);
@@ -51,7 +59,7 @@ const sectionLink = (id: string) => (home ? `#${id}` : `/#${id}`);
         />
         <link rel="human-json" href="/human.json" />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content={canonical} />
+        <meta property="og:url" content={pageUrl} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:image" content={socialImage} />
@@ -76,7 +84,6 @@ const sectionLink = (id: string) => (home ? `#${id}` : `/#${id}`);
                     <a href={sectionLink("projects")}>Projects</a>
                     <a href={sectionLink("articles")}>Articles</a>
                     <a href={home ? "#lab-notes" : "/lab-notes/"}>Lab Notes</a>
-                    <a href={sectionLink("about")}>About</a>
                     <a href="https://github.com/Bloeckchengrafik">GitHub ↗</a>
                 </nav>
             </header>

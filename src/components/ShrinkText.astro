@@ -1,0 +1,16 @@
+---
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+const chars = Array.from(text);
+const total = Math.max(chars.length - 1, 1);
+---
+
+<span>{chars.map((char, idx) => {
+  const t = idx / total;
+  const scale = 0.96 - t * 0.56;
+  const opacity = 0.95 - t * 0.55;
+  return <span style={`font-size:${scale.toFixed(3)}em;opacity:${opacity.toFixed(2)}`}>{char}</span>;
+})}</span>

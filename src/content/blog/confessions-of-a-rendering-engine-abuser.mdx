@@ -1,0 +1,284 @@
+---
+title: "Confessions of a Rendering Engine Abuser"
+description: "Or: how we built a reactive UI engine using a Minecraft resource pack, a few boss bars, and a questionable interpretation of what constitutes a font."
+pubDate: "2026-12-21"
+authors: ["chris"]
+crosspost:
+  site: "Asorda"
+  url: "https://asorda.net/blog/confessions-of-a-rendering-engine-abuser"
+---
+
+import BlogVideo from "../../components/BlogVideo.astro";
+import ShrinkText from "../../components/ShrinkText.astro";
+import ConfessionsDiagram from "../../components/confessions/ConfessionsDiagram.astro";
+
+As you know, Asorda is a minecraft server, not a client mod. That means, one of our core constraints is simple to state yet deeply inconvenient to live with: **players must be able to join on a completely vanilla Minecraft client.** No Fabric, no NeoForge, no custom launcher. Just the stock client and a server-pushed resource pack.
+
+For most things, vanilla Minecraft gives you enough rope. Inventories, titles, action bars, scoreboards, custom item models. You can stretch those surprisingly far. Then we wanted a proper sci-fi helmet HUD: a reactive, multi-corner layout with an oxygen gauge, a live compass rail, a WAILA-style block-inspection card, telemetry bars, a visor bezel, and smooth boot-up/shut-down animations.
+
+Vanilla Minecraft does not have a UI layout engine. It does not have procedural vector rectangles. It does not have persistent shader state for timed transitions. It _does_, however, have boss bars, custom bitmap fonts, vertex shaders, fragment shaders, and awesome new and sparkly post-processing chains.
+
+If you squint hard enough (and abandon a healthy respect for what those systems were designed to do), that's basically a graphics driver.
+
+<BlogVideo src="/confessions/hud-example.mp4" caption="ASORDA's helmet HUD running on a completely vanilla Minecraft client." />
+
+## That's Not a Boss Bar Anymore
+
+To draw arbitrary 2D HUD elements anywhere on the screen, you first need a **carrier**. That's some vanilla HUD packet the server can update cleanly every tick without clobbering chat, titles, or the action bar.
+
+We chose a single `BossBar.Color.WHITE` with progress `0f`.
+
+In our resource pack, we blank out the white boss bar's progress-bar sprite (along with the vanilla hearts, hunger, armor, air, and XP sprites we're replacing). What's left is an invisible boss bar whose **title** is an Adventure `Component` rendered by Minecraft's text pipeline every frame.
+
+That gives us a canvas, except Minecraft always centers a boss bar's title horizontally near the top of the screen. If you want pixel-accurate absolute placement, a centered string is a terrible coordinate system.
+
+...unless you force the string's total advance width to **zero**.
+
+Every element we emit into the boss bar title is wrapped like this:
+
+1. Emit a positive space glyph of width `+x`.
+2. Emit the element itself (which advances the cursor by `advance`).
+3. Emit a negative space glyph of width `-(x + advance)`.
+
+```kotlin
+title.append(resourcePack.getSpaceComponent(x))
+title.append(styled)
+// A zero total advance makes the client's title origin the screen midpoint.
+title.append(resourcePack.getSpaceComponent(-x - content.size.width))
+```
+
+Because every single element returns the text cursor to `0`, the total advance of the entire boss bar title is always `0`. Minecraft's centering math (`screenWidth / 2 - totalWidth / 2`) collapses to `screenWidth / 2`, pinning our origin permanently to the horizontal midpoint of the screen.
+
+That solves horizontal coordinates relative to the top-center. What about anchoring to the **top-left**, **bottom-right**, or any other screen edge across arbitrary resolutions and GUI scales? We'd need to know the screen width and height in pixels, but we can't get that from vanilla Minecraft. But something we can control that _does_ know this are shaders. But somehow, we need to tell the shader where to draw our custom HUD elements.
+
+Enter font ascent abuse.
+
+In Minecraft's bitmap font definitions, each provider has an `ascent` integer that shifts glyphs vertically in GUI pixels before projection. During resource-pack generation, we permute every font in the pack into six prefixed copies and shift each copy's bitmap `ascent` into a distinct 1,000-unit band starting at `-1,000,000`:
+
+|    Channel    | Font Prefix | Ascent Band  | NDC Reposition |
+| :-----------: | :---------: | :----------: | :------------: |
+|   Top-Left    |    `tl_`    | `-1,004,000` | `(-1.0, 0.0)`  |
+|  Top-Center   |    `tc_`    | `-1,005,000` |  `(0.0, 0.0)`  |
+|   Top-Right   |    `tr_`    | `-1,006,000` |  `(1.0, 0.0)`  |
+|  Bottom-Left  |    `bl_`    | `-1,001,000` | `(-1.0, -2.0)` |
+| Bottom-Center |    `bc_`    | `-1,003,000` | `(0.0, -2.0)`  |
+| Bottom-Right  |    `br_`    | `-1,002,000` | `(1.0, -2.0)`  |
+
+You can do this effectively as often as you want, provided floating-point errors don't ruin your day.
+
+In `text.vsh` (`rendertype_text.vsh` in older versions), the vertex shader sees a vertex whose `Position.y` is somewhere around `+1,004,000`, immediately knows it isn't normal UI text, decodes the "band" index, subtracts the million-pixel offset (plus `11 px` to undo the boss bar's default top margin), projects the vertex normally, and then nudges `gl_Position.xy` in Normalized Device Coordinates straight to the target corner or edge:
+
+```glsl
+int get_band_and_reposition(inout vec3 pos) {
+    float relativeY = pos.y - (BAND_BASE - BAND_HALF);
+    if (relativeY < 0.0) {
+        return -1;
+    }
+
+    int band = int(floor(relativeY / BAND_WIDTH));
+    pos.y -= BAND_BASE + float(band) * BAND_WIDTH + BOSSBAR_COMPENSATION;
+    return band;
+}
+```
+
+Suddenly, a boss bar title can place any glyph at any `(x, y)` offset from any of the six screen anchors, independent of window aspect ratio or GUI scale.
+
+<ConfessionsDiagram name="bossbar-anchors" />
+
+## There Are No Pixels, Only Glyphs
+
+Once you have a six-anchor screen-space canvas, the next reality check hits like a line of cinnamon: **the server is laying out text it doesn't render.**
+
+To make zero-advance centering work, the server has to know the exact pixel advance of every single element it emits. If the server thinks a string is `42 px` wide and the client renders it at `45 px`, the return space `-x - 42` undershoots by `3 px`. Not only does every subsequent element in the boss bar drift right by `3 px`, the total title width is no longer zero, so Minecraft shifts the _entire HUD_ left by `1.5 px` to re-center it.
+
+That means our resource pack generator exports exact per-character glyph widths that the server reads at runtime. Plain `TextComponent` runs are measured character-by-character (with a fixed `9 px` line height), and custom icons like our oxygen symbol, compass ticks, or signal bars are wrapped as explicit `glyph(component, size)` nodes with known dimensions.
+
+Of course, character counting has its own annoyances as well and we need to have perfect parity between server and client here. Else, there are weird UI bugs you can't trace easily. When loading a bitmap font, Minecraft computes each glyph's advance width by scanning its sprite cell from right to left for the rightmost non-transparent pixel (`actualWidth = rightmostX + 1`), leaving any transparent padding on the left untouched. It then scales that width by the font's height ratio (`scale = fontHeight / cellHeight`), rounds half-up, and adds a single GUI pixel of inter-character spacing: `advance = floor(0.5 + actualWidth * scale) + 1`. Because the `+ 1` spacing is applied *after* scaling rather than before, downscaled atlases (like `32×32` icons rendered at `height: 16`) can thus easily end up off by a pixel. Don't ask me how I know.
+
+Okay, now everything is fine and dandy. Right? No! **Client-resolved keybinds (`KeybindComponent`)** tried killing the party! Sometimes the HUD wants to display a bound key ("Press <kbd>F</kbd> to interact"). The server has _no idea_ whether the player bound that action to `F` (6 px) or `Right Control` (70 px). Putting a `KeybindComponent` inside the main zero-advance boss bar would blow up the cursor math for the whole screen.
+
+Our workaround: isolate every dynamic keybind into its own **secondary `BossBar.Color.WHITE`**. By wrapping the keybind in symmetric `(+offsetX, -offsetX)` spacing, the total title advance equals whatever width the client resolves for the key, so Minecraft centers the keybind cleanly at `offsetX` regardless of its length and subtracting `19 px` from `y` compensates for the second boss-bar row without touching a single line of GLSL. Not ideal, but better than nothing. A better way would probably be to use MC-265322 (now privated, see [this angry description](https://wurst.wiki/sign_translation_vulnerability)). But that's officially a bug and might not be available in future Minecraft versions. Well all of this technically is undocumented behaviour. <ShrinkText text="I'm just looking for an excuse not to reimplement that. let me out of this purgatory. help me. nooooooooooooo" />
+
+<ConfessionsDiagram name="advance-drift-keybind" />
+
+## The Shadow Knows Too Much
+
+Horizontal positioning uses space glyphs. Screen-edge anchoring uses font ascent bands. What about **vertical positioning** and arbitrary per-element parameters like color modes, glitch effects, or rounded-corner radii?
+
+We don't have custom vertex attributes in vanilla Minecraft. Every quad in the text pipeline gives us `Position`, `UV0`, and `Color` (an RGBA8 vertex color). That's it.
+
+So we started smuggling data inside `Color`.
+
+### Channel 1: Text Vertex Color (`R = 254`)
+
+For text runs, we strip the text shadow (`ShadowColor.none()`) and hijack the vertex color whenever `R == 254`:
+
+- **`G`** encodes a vertical pixel offset (`-50..450` GUI px, biased by `+50`, with a +200 overflow bit tucked into `B`).
+- **`B`** selects a `TextShaderMode`, a small palette of HUD colors (`CYAN`, `DIM_CYAN`, `AMBER`, `MODERN_GRAY`, `ALERT_RED`) plus special shader behaviors like `WHITE_HALF_SIZE` (`0.5x` fragment rescaling) and `WHITE_GLITCH` (time-driven horizontal scanline tears and chromatic aberration using `Globals.GameTime`).
+
+It's a deliberate trade-off: normal HUD text gives up arbitrary 24-bit RGB in exchange for pixel-exact vertical placement and shader effects in a single draw call. Any `TextColor` outside our HUD palette silently falls back to white. Although that's another thing we could refactor with the following system:
+
+### Channel 2: The Shadow Quad (32 Bits of Free (!!1!) Bandwidth)
+
+For procedural geometry <small>(spoooilerrrss)</small> we needed way more than 16 bits of payload. We needed color, opacity, corner radius, _and_ vertical displacement, all on a single glyph.
+
+Then we noticed something quite interesting about how Minecraft renders text shadows.
+
+When a glyph has a shadow color, Minecraft emits **two quads** for the same character:
+
+1. The **primary quad** (at `(0, 0)`, tinted with `TextColor`, RGBA8). Transported over network as RGB8.
+2. The **shadow quad** (offset by `(+1, +1)` GUI px, tinted with `ShadowColor`, RGBA8). But get this: here Mojang lets us send the alpha channel as well!
+
+If we tag the primary quad with a magic color (`#FDA5FF`) and tell the vertex shader to throw it off-screen (`gl_Position = vec4(2.0, 2.0, 2.0, 1.0)`) and `discard` it, **the entire 32-bit `ShadowColor` of the shadow quad becomes a raw binary packet** and we just subtract `vec2(1.0, 1.0)` in the vertex shader to undo Minecraft's shadow offset.
+
+Here is the entire 32-bit bit-packing protocol we cram into a single shadow color:
+
+```text
+[31:24] (Alpha): (opacityLevel - 1) * 16 + cornerRadius + 1   [1..240]
+                 (0 = no shadow, 248 = visor bezel, 255 = primary quad)
+[23:19] (R high): Red   (5 bits of RGB565)
+[18:13] (R/G):    Green (6 bits of RGB565)
+[12:8 ] (G low):  Blue  (5 bits of RGB565)
+[ 7:0 ] (Blue):   Signed vertical offset (-128..127, biased by +128)
+```
+
+Fifteen opacity levels, 0–15 px rounded corners, 65,536 colors in RGB565, and 256 pixels of vertical displacement. Smuggled through a feature meant to draw drop shadows under chat messages.
+
+<ConfessionsDiagram name="shadow-bitfield" />
+
+## A Rectangle Walks Into a Font Atlas
+
+We still had one problem: where do `width` and `height` come from? We already [burned all](https://www.youtube.com/watch?v=UGxr2tnzGS4) 32 bits of the shadow quad.
+
+If you can't put `width` and `height` in the vertex color, put them in the **texture**.
+
+At resource-pack build time, we generate a `255 × 255` font atlas (`asorda:rect`) mapped to Private Use Area codepoints `U+F0000` and up. Each character in this font is a **1×1 pixel glyph** with a fixed client advance of `2 px`. Its single texel isn't a picture of anything. It's data:
+
+```text
+texel(w, h) = RGBA(w, h, 0xA5, 255)
+```
+
+- `R` = rectangle width (`1..255` GUI px)
+- `G` = rectangle height (`1..255` GUI px)
+- `B` = magic byte `0xA5` (`165`) identifying this texel as a procedural rectangle marker
+- `A` = `255`
+
+When `text.vsh` runs on a positioned boss-bar quad, it samples `Sampler0` inward from `UV0` via `texelFetch`. If it sees `B == 165 && A == 255`:
+
+1. If the vertex color is `#FDA5FF`, it's the primary quad → **suppress it**.
+2. If `alpha` is in `1..240`, it's the shadow quad → unpack `RGB565`, `opacity`, `cornerRadius`, and `yDisplacement`, undo the `(+1, +1)` shadow offset, and **expand the 1×1 quad's four vertices** to `(rectWidth, rectHeight)` in GUI space.
+
+Then `text.fsh` takes over. Instead of sampling the font texture (which is just a single data pixel!), it evaluates a signed distance field for a rounded box using screen-space derivatives (`dFdx`/`dFdy`) for crisp anti-aliasing at any GUI scale:
+
+```glsl
+float sdRoundedBox(vec2 p, vec2 halfSize, float radius) {
+    vec2 q = abs(p) - halfSize + vec2(radius);
+    return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+```
+
+One character in a boss bar title. Two pixels of advance. Arbitrary size up to `255 x 255` GUI pixels, RGB565 color, 15 opacity steps, and anti-aliased SDF rounded corners. Zero bespoke UI textures required. [Batteries not included](https://www.youtube.com/watch?v=0k1tbf8muMc).
+
+Anyways, once we realized we could expand a 1×1 marker glyph into _any_ quad, we pushed it one step further: if `ShadowColor.alpha == 248`, the vertex shader expands that single marker glyph to **fullscreen NDC** (`-1..1`) at the boss bar's Z-depth, computes the exact GUI resolution from `ProjMat`, and renders our entire sci-fi **helmet visor bezel** procedurally in the fragment shader, complete with pixel-exact cutouts for the vanilla hotbar (`182×22`) and offhand slot (`18×18`), animated at full client framerate via `Globals.GameTime`.
+
+<ConfessionsDiagram name="rect-atlas-expansion" />
+
+## Wait, Now We Can Build a Real Layout Engine
+
+With text, glyphs, and procedural rectangles sharing a coordinate system, there was little reason to keep positioning everything by hand. So we built a **[Clay](https://www.nicbarker.com/clay)-inspired, three-pass layout engine** in Kotlin: bottom-up intrinsic measurement, top-down size resolution, and placement. The resulting draw list is serialized into a single boss bar title.
+
+On top of that sits `reactiveOf`, a fine-grained reactive system backed by Kotlin `StateFlow`s, with automatic dependency tracking and invalidations coalesced to once per server tick.
+
+Writing HUD widgets now feels suspiciously like writing Compose or SwiftUI:
+
+```kotlin
+referenceGroup(ReferenceFrame.BottomLeft, RelativePosition(10, -10)) {
+    column(gap = 3) {
+        row(gap = 3) {
+            glyph(iconO2)
+            text(Component.text("O2"))
+            spacer()
+            text(Component.text("$pct%"))
+        }
+        segmentedBar(/* ... */)
+    }
+}
+```
+
+No magic space strings, no manual cursor tracking, no suspiciously specific RGB values. **All of the rendering abuse stays hidden behind a nice DSL**. Like a wallpaper from the 70s.
+
+## My GPU Has Two Pixels of RAM
+
+This next part is a slight detour from boss bars, because a sci-fi helmet HUD isn't complete until putting the helmet on _feels_ like powering up a visor.
+
+We wanted fullscreen post-processing effects. A boot-up scanline sweep and lens distortion when equipping the helmet. A subtle sustained visor treatment while wearing it, and a power-down collapse when taking it off. Vanilla Minecraft lets the server toggle post-processing chains via `PostEffectsPacket`, and our `PresentationEffects` controller manages a clean 3-phase state machine (`Inactive → Enabling → Sustained → Disabling`).
+
+There's just one catch: **a post-processing shader doesn't know when it was turned on.**
+
+Vanilla gives post shaders `Globals.GameTime`. A float cycling `[0.0, 1.0)` every 24,000 ticks (1,200 real seconds). That tells you what time it is _now_, not how many seconds have elapsed since the player put their helmet on. And you can't pass custom uniforms from the server to a post-processing chain. <small>please mojang, please</small>
+
+Unless you give the shader some memory. **Two pixels of persistent RAM**.
+
+In Minecraft's post-chain JSON definition, you can declare a persistent render target (`timer_state`) of size **`2 × 1` pixels** (RGBA8) that survives from frame to frame. Before the visual pass runs, a tiny `timer_update.fsh` pass reads the previous frame's `timer_state` and writes the new one:
+
+- **Texel `(0, 0)`** stores the **latched start time**. `GameTime` encoded as a 24-bit integer across RGB, with `A = 1.0` marking it initialized.
+- **Texel `(1, 0)`** stores the **last rendered frame's `GameTime`**.
+
+Why the second pixel? Because Minecraft aggressively caches `PostChain` instances and their persistent targets. If you equip the helmet, take it off, and equip it again 10 seconds later, texel `(0, 0)` still holds the _old_ start time! By comparing `GameTime` against texel `(1, 0)`, the shader detects any gap longer than `0.35 s` and automatically re-latches texel `(0, 0)` to `now`:
+
+```glsl
+void main() {
+    vec4 startSample = texelFetch(TimerSampler, ivec2(0, 0), 0);
+    vec4 lastSample  = texelFetch(TimerSampler, ivec2(1, 0), 0);
+
+    bool uninitialized = startSample.a < 0.5 || lastSample.a < 0.5;
+    bool reactivated = false;
+    if (!uninitialized) {
+        float lastSeen = decodeTime24(lastSample.rgb);
+        float gapSeconds = elapsedFraction(GameTime, lastSeen) * POST_TIMER_DAY_SECONDS;
+        reactivated = gapSeconds > POST_TIMER_REACTIVATION_GAP_SECONDS;
+    }
+
+    vec4 nowEncoded = vec4(encodeTime24(GameTime), 1.0);
+    int px = int(gl_FragCoord.x);
+
+    fragColor = (px == 0)
+        ? ((uninitialized || reactivated) ? nowEncoded : startSample)
+        : nowEncoded;
+}
+```
+
+The main helmet shader then simply calls `timerElapsedSeconds(TimerSampler, GameTime)` and gets a smooth, wrap-safe, full-framerate animation clock. Driven by a nice, round 64 bits of framebuffer memory.
+
+<ConfessionsDiagram name="gpu-timer" />
+
+## It Works on Vanilla, I Swear
+
+Put all of these pieces together and you get ASORDA's helmet HUD:
+
+- **The always-on base layer:** a notched hotbar cradle with live HP and stamina bars, a top-right card showing date/purse/quest state, and a subtle corner watermark. All rendered through the single zero-advance boss bar.
+- **The helmet equip sequence:** putting on a helmet triggers `Enabling` in `PresentationEffects`, which simultaneously kicks off the `2×1`-RAM post-processing boot sweep, slides in the fullscreen procedural SDF visor bezel at client framerate, and staggers in the server-driven widgets in the top-center compass rail (with a brief `WHITE_GLITCH` boot-up label), top-left environment badge, WAILA block-inspection card, top-right telemetry bars, and bottom-left O2 instrument panels.
+- **Zero wasted work when idle:** take the helmet off, `Disabling` plays the shutdown animation to completion, the visor retracts, and `reactiveOf` unsubscribes from compass heading, latency, WAILA, and oxygen flows until the next time the helmet goes on.
+
+From the player's perspective, it looks like a modded client. From Minecraft's perspective, it's a single white boss bar with an extremely weird & boxy title and a 2-pixel render target definition.
+
+## Minecraft Is Our Graphics Driver
+
+Was any of this a good idea?
+
+**Yes.** We got a cool, responsive, maintainable, reactive UI system with rounded SDF cards, multi-anchor flexbox layouts, and smooth GPU-timed transitions on a 100% vanilla client with zero mod friction for players. And because every subsystem (layout, reactivity, effects, reconcilers) is abstracted behind clean Kotlin interfaces, we can unit-test the entire HUD without even booting a server.
+
+**No.** We are living on borrowed real estate inside a rendering engine that has no obligation to keep our tricks working:
+
+- Procedural rectangles are capped at `255 × 255` GUI px, quantized to RGB565 and 15 opacity levels, and limited to `-128..127` vertical displacement.
+- Text gives up arbitrary RGB for a fixed palette of shader modes.
+- Every Minecraft major/minor update loves to shuffle core shader uniforms, `#include`s, or OIT (Order-Independent Transparency) macros. Which means our shader patches are a permanent maintenance tax. Or in other words, pain.
+- And if you ever inspect our boss bar packet in a network sniffer, it looks like someone fell asleep on a Unicode keyboard. Or a cat walked over it. Make up your own cover stories.
+
+**Depends.** If you can require a client mod, please, for the love of everything holy, just write a client mod. Don't encode RGB565 colors into text drop shadows. Don't store shader timestamps in a 2×1 framebuffer.
+
+But if "join on vanilla" is your shtick, it turns out a boss bar, a font atlas, and a handful of shaders are a shockingly capable graphics driver. Well, as long as you don't mind confessing to what you did to get there.
+
+---
+
+<small>This article was co-authored with Gemini Neon, which also assisted in creating the explanatory diagrams.</small>
