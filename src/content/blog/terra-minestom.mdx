@@ -5,6 +5,7 @@ pubDate: 'Dec 29 2024'
 updatedDate: 'Jan 5 2025'
 heroImage: '/terra-minestom-resources/screenshot1.webp'
 authors: [ "chris" ]
+ai: 0
 ---
 
 I've been working on a [Minecraft server](https://asorda.net) for a while now that uses Minestom as the server software. Minestom is a great server software, but it does not come with world generation out of the box. After some tests with my own world generation, I decided to use Terra because I couldn't get the performance and polish I wanted with my own world generation in a reasonable amount of time.
@@ -78,7 +79,7 @@ import Chart from "../../components/Chart.astro"
   }
 />
 
-The chart shows that the time it takes to generate the world decreases with increasing cache size. The sweet spot seems to be around 128 cached chunks. After that, the time it takes to generate the 
+The chart shows that the time it takes to generate the world decreases with increasing cache size. The sweet spot seems to be around 128 cached chunks. After that, the time it takes to generate the
 world does not decrease significantly anymore. So let's stick with 128 chunks for now. With that, the performance seems to be acceptable, for now at least.
 
 ## How can I use it?

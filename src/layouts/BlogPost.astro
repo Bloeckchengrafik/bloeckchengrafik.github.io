@@ -1,6 +1,7 @@
 ---
 import SiteLayout from "./SiteLayout.astro";
 import PostComments from "../components/PostComments.astro";
+import AiBadge, { type AiLevel } from "../components/AiBadge.astro";
 import { authors as authorProfiles } from "../authors";
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
     updatedDate?: Date;
     heroImage?: string;
     authors: string[];
+    ai?: AiLevel;
     crosspost?: {
         site: string;
         url: string;
@@ -23,6 +25,7 @@ const {
     updatedDate,
     heroImage,
     authors,
+    ai,
     crosspost,
 } = Astro.props;
 const byline = authors
@@ -64,6 +67,12 @@ const byline = authors
                                 year: "numeric",
                             })}
                         </time>
+                    </>
+                )}
+                {ai && (
+                    <>
+                        {" "}
+                        · <AiBadge level={ai} />
                     </>
                 )}
             </div>

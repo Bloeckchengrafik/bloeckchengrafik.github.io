@@ -3,6 +3,7 @@ title: 'The Mechanical Slumber'
 description: "A story about a world in limbo. About its inhabitants. About its slumber."
 pubDate: 'Oct 26 2026'
 authors: [ "chris" ]
+ai: 0
 ---
 Travelling yet never arriving. Feeling like sitting ducks stuck in the mud. Admiring the odd beauty of stillness. Of the lack of society. The silence. What remains? Machinery as an end to itself. Gods deaf to their remnants. Maintaining the world beneath them as a means to survive. Not to progress. I had invited you to stay simply because we had no other option.
 

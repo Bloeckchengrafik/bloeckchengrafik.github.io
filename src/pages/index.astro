@@ -2,6 +2,7 @@
 import { Image } from "astro:assets";
 import { getCollection } from "astro:content";
 import SiteLayout from "../layouts/SiteLayout.astro";
+import AiBadge from "../components/AiBadge.astro";
 import sailingPhoto from "../assets/sailing.png";
 import cableCarPhoto from "../assets/seilbahn-cabins.png";
 
@@ -265,6 +266,9 @@ const articleDate = featuredPost.data.pubDate.toLocaleDateString("en-GB", {
                     </time>
                     {featuredPost.data.crosspost && (
                         <> · cross-post from {featuredPost.data.crosspost.site}</>
+                    )}
+                    {featuredPost.data.ai && (
+                        <> · <AiBadge level={featuredPost.data.ai} /></>
                     )}
                 </div>
                 <a class="writing-read" href={`/blog/${featuredPost.id}/`}>
