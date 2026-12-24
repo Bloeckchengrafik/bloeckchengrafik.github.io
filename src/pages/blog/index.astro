@@ -23,7 +23,7 @@ const posts = (await getCollection('blog'))
             <p class="writing-meta">
               <time datetime={post.data.pubDate.toISOString()}>{post.data.pubDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
               {post.data.crosspost && <> · cross-post from {post.data.crosspost.site}</>}
-              {post.data.ai && <> · <AiBadge level={post.data.ai} showLabel={false} /></>}
+              {post.data.ai && <> · <AiBadge level={post.data.ai} /></>}
             </p>
           </div>
         </article>
